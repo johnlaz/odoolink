@@ -3,7 +3,7 @@
   <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
   <meta http-equiv="Pragma" content="no-cache">
   <meta http-equiv="Expires" content="0">
-  <meta name="oel-version" content="v15.80">
+  <meta name="oel-version" content="v15.81">
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="mobile-web-app-capable" content="yes">
@@ -6657,8 +6657,10 @@ Thank you</textarea>
         note.textContent = 'Searching…';
         Promise.resolve().then(function() { return o.search(q); }).then(function(r) {
           if (my !== seq || done) return;
-          items = r || []; sel = items.length ? 0 : -1; paint();
-          note.textContent = items.length ? (o.footer ? o.footer(items) : '') : (o.empty || 'No matches.');
+          var found = r || []; items = found.slice();
+          if (o.extra) { var ex = o.extra(q); if (ex) items.push(ex); }
+          sel = items.length ? 0 : -1; paint();
+          note.textContent = found.length ? (o.footer ? o.footer(found) : '') : (o.empty || 'No matches.');
         }).catch(function(e) { if (my !== seq || done) return; items = []; paint(); note.textContent = 'Search failed: ' + (e && e.message || e); });
       }
       function onKey(e) {
@@ -7066,7 +7068,21 @@ function qbRenderLines() {
     return;
   }
   if (empty) empty.style.display = 'none';
-  container.innerHTML = _qbLines.map((line, i) => `
+  container.innerHTML = _qbLines.map((line, i) => line.noMatch ? `
+    <div style="display:flex;gap:8px;align-items:center;background:rgba(220,150,50,0.08);border:1px solid rgba(220,150,50,0.4);border-radius:8px;padding:8px 10px">
+      <div style="flex:2;min-width:0">
+        <div style="font-size:0.82rem;color:var(--text);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(line.productName)}</div>
+        <div style="font-size:0.71rem;color:var(--warning)">⚠ Not in catalog — goes to Odoo as a note for the rep</div>
+      </div>
+      <div style="display:flex;flex-direction:column;align-items:center;gap:1px">
+        <label style="font-size:0.65rem;color:var(--muted)">Qty</label>
+        <input type="number" value="${line.qty}" min="1" step="1"
+          style="width:54px;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:4px 6px;color:var(--text);font-family:'DM Mono',monospace;font-size:0.8rem;outline:none;text-align:center"
+          onchange="_qbLines[${i}].qty=Math.max(1,+this.value)">
+      </div>
+      <button onclick="qbMatchNoMatchLine(${i})" class="btn btn-ghost" style="padding:4px 10px;font-size:0.74rem;flex-shrink:0">Find match</button>
+      <button onclick="_qbLines.splice(${i},1);qbRenderLines()" style="background:none;border:none;color:var(--muted);cursor:pointer;font-size:0.9rem;padding:2px 6px;flex-shrink:0" title="Remove">✕</button>
+    </div>` : `
     <div style="display:flex;gap:8px;align-items:center;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:8px 10px">
       <div style="flex:2;min-width:0">
         <div style="font-size:0.82rem;color:var(--text);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${escHtml(line.productName)}</div>
@@ -7088,7 +7104,7 @@ function qbRenderLines() {
     </div>`).join('');
   qbUpdateTotals();
   // Pull Odoo prices once for lines that don't have one yet, then redraw
-  if (odooUid && _qbLines.some(l => !(l.price > 0) && !l.priceTried)) {
+  if (odooUid && _qbLines.some(l => !l.noMatch && !(l.price > 0) && !l.priceTried)) {
     _qbLines.forEach(l => { if (!(l.price > 0)) l.priceTried = true; });
     qbEnsurePrices().then(() => { if (_qbLines.some(l => l.price > 0 && l.priceSource && l.priceSource !== 'manual')) qbRenderLines(); });
   }
@@ -7195,9 +7211,10 @@ async function qbAddLine() {
   if (!odooUid) { alert('Connect to Odoo first'); return; }
   let usedFallback = false;
   const picked = await oelPickRecord({
-    title: 'Add a rental product', placeholder: 'Search rental products by name…', minChars: 2,
+    title: 'Add a rental product', sub: 'Not in the catalog? Choose the last row to add it as a note for the rep.', placeholder: 'Search rental products by name…', minChars: 2,
     empty: 'No products found.',
     footer: () => usedFallback ? 'No rental-enabled products matched — showing all products.' : '',
+    extra: q => ({ label: 'Add "' + q + '" as a note (not in catalog)', sub: 'Goes to Odoo as a note line; the rep adds or substitutes the item', value: { __note: true, name: q } }),
     search: async (q) => {
       const kw = { fields: ['id', 'name', 'list_price'], limit: 15, order: 'name asc' };
       let rows = await odooExecute(odooUid, 'product.product', 'search_read', [[['name', 'ilike', q], ['active', '=', true], ['rent_ok', '=', true]]], kw);
@@ -7207,7 +7224,27 @@ async function qbAddLine() {
     }
   });
   if (!picked) return;
-  _qbLines.push({ productId: picked.id, productName: picked.name, qty: 1 });
+  if (picked.__note) _qbLines.push({ productId: null, noMatch: true, productName: picked.name, qty: 1 });
+  else _qbLines.push({ productId: picked.id, productName: picked.name, qty: 1 });
+  qbRenderLines();
+}
+
+// Turn a "not in catalog" line into a real product line
+async function qbMatchNoMatchLine(i) {
+  const line = _qbLines[i];
+  if (!line || !odooUid) return;
+  const picked = await oelPickRecord({
+    title: 'Match "' + line.productName + '"', placeholder: 'Search rental products…', minChars: 2, value: line.productName.split(/\s+/).slice(0, 2).join(' '),
+    empty: 'No products found.',
+    search: async (q) => {
+      const kw = { fields: ['id', 'name', 'list_price'], limit: 15, order: 'name asc' };
+      let rows = await odooExecute(odooUid, 'product.product', 'search_read', [[['name', 'ilike', q], ['active', '=', true], ['rent_ok', '=', true]]], kw);
+      if (!rows || !rows.length) rows = await odooExecute(odooUid, 'product.product', 'search_read', [[['name', 'ilike', q], ['active', '=', true]]], kw);
+      return (rows || []).map(p => ({ label: p.name, sub: p.list_price ? '$' + Number(p.list_price).toFixed(2) : '', value: p }));
+    }
+  });
+  if (!picked || !_qbLines[i]) return;
+  _qbLines[i] = { productId: picked.id, productName: picked.name, qty: line.qty };
   qbRenderLines();
 }
 
@@ -7375,6 +7412,7 @@ async function qbCreate() {
       // Convert datetime-local to Odoo format (YYYY-MM-DD HH:MM:SS)
       const fmtDate = iso => iso.replace('T', ' ') + ':00';
       for (const line of _qbLines) {
+        if (line.noMatch) continue;   // not-in-catalog lines are added as notes below
         const lineVals = {
           order_id:        orderId,
           product_id:      line.productId,
@@ -7389,6 +7427,21 @@ async function qbCreate() {
       }
     }
 
+    // Items with no catalog match go to the quote as note lines so the rep can add them or find an alternate in Odoo
+    const noteLines = _qbLines.filter(l => l.noMatch);
+    let noteFail = 0;
+    for (const nl of noteLines) {
+      try {
+        await odooExecute(odooUid,'sale.order.line','create',[{
+          order_id: orderId, display_type: 'line_note',
+          name: '\u26a0 NOT IN CATALOG \u2014 ' + (+nl.qty || 1) + ' \u00d7 ' + nl.productName + ' \u2014 add this item or find an alternate in Odoo'
+        }]);
+      } catch (ne) { noteFail++; console.warn('Note line failed for', nl.productName, ne.message); }
+    }
+    const noteMsg = noteLines.length
+      ? ' \u00b7 ' + (noteLines.length - noteFail) + ' not-in-catalog item' + (noteLines.length - noteFail !== 1 ? 's' : '') + ' added as note' + (noteLines.length - noteFail !== 1 ? 's' : '') + ' for the rep' + (noteFail ? ' (\u26a0 ' + noteFail + ' failed \u2014 add manually: ' + noteLines.map(l => escHtml(l.productName)).join(', ') + ')' : '')
+      : '';
+
     // Fetch order name for the success message
     const order = await odooExecute(odooUid,'sale.order','read',[[orderId]],{fields:['name','amount_total']});
     const orderName = order?.[0]?.name || 'RO'+orderId;
@@ -7402,7 +7455,7 @@ async function qbCreate() {
     statusEl.style.color = 'var(--success)';
     statusEl.innerHTML = '✓ Rental quote <strong>' + escHtml(orderName) + '</strong> created' +
       (deepLink ? ' — <a href="'+deepLink+'" target="_blank" style="color:var(--accent)">Open in Odoo ↗</a>' : '') +
-      ' · Flat prices' + (discPct > 0 ? ' with ' + discPct + '% discount' : '') + ' sent to Odoo' +
+      ' · Flat prices' + (discPct > 0 ? ' with ' + discPct + '% discount' : '') + ' sent to Odoo' + noteMsg +
       (oppInfo ? ' · ' + (oppInfo.created ? 'new opportunity created' : 'linked to opportunity') + (oppInfo.name ? ' <strong>' + escHtml(oppInfo.name) + '</strong>' : '') + _oelOpenLink('crm.lead', oppInfo.id) : '') + escHtml(oppWarn);
 
   } catch(e) {
@@ -11947,7 +12000,7 @@ async function qbPrintQuote() {
   if (stEl) { stEl.style.color = 'var(--muted)'; stEl.textContent = 'Pulling prices…'; }
   await qbEnsurePrices();
   qbRenderLines();
-  const miss = _qbLines.filter(l => !(l.price > 0)).length;
+  const miss = _qbLines.filter(l => !l.noMatch && !(l.price > 0)).length;
   if (stEl) {
     stEl.style.color = miss ? 'var(--warning)' : 'var(--muted)';
     stEl.textContent = miss ? miss + ' item' + (miss !== 1 ? 's have' : ' has') + ' no price — enter one in the Price ea. field' : '';
@@ -11961,7 +12014,7 @@ async function qbPrintQuote() {
 
   const lineRows = _qbLines.map(l => {
     const unitPrice = +l.price || 0, qty = +l.qty || 1;
-    return '<tr><td style="padding:8px 10px;border-bottom:1px solid #eee">' + escHtml(l.productName||'Item') + '</td>'
+    return '<tr><td style="padding:8px 10px;border-bottom:1px solid #eee">' + escHtml(l.productName||'Item') + (l.noMatch ? ' <em style="color:#b60">(pending — item to be confirmed)</em>' : '') + '</td>'
       + '<td style="padding:8px 10px;border-bottom:1px solid #eee;text-align:center">' + qty + '</td>'
       + '<td style="padding:8px 10px;border-bottom:1px solid #eee;text-align:right">' + fmt(unitPrice) + '</td>'
       + '<td style="padding:8px 10px;border-bottom:1px solid #eee;text-align:right"><strong>' + fmt(unitPrice * qty) + '</strong></td></tr>';
@@ -14414,7 +14467,7 @@ function qspRenderEquipment() {
     const matchBdr = line.matched ? 'rgba(100,200,100,0.25)' : 'rgba(220,100,50,0.25)';
     const matchTxt = line.matched
       ? '<span style="font-size:0.7rem;color:var(--success)">✓ ' + escHtml(line.productName) + '</span>'
-      : '<span style="font-size:0.7rem;color:var(--warning)">⚠ No catalog match — will be skipped unless you search</span>';
+      : '<span style="font-size:0.7rem;color:var(--warning)">⚠ No catalog match — will go to Odoo as a note for the rep unless you search</span>';
 
     return (
       '<div style="background:' + matchBg + ';border:1px solid ' + matchBdr + ';border-radius:8px;padding:10px 12px">' +
@@ -14593,10 +14646,14 @@ async function qspBuildQuote() {
   const scroll = document.querySelector('#qb-sub-builder .section-scroll');
   if (scroll) scroll.scrollTop = 0;
 
-  // Show toast
+  // Unmatched items ride along as "not in catalog" lines; they are pushed to Odoo as a note for the rep
   const unmatched = _qspMatchedLines.filter(function(l){ return !l.matched; });
   if (unmatched.length) {
-    alert('✓ Quote builder pre-filled. Note: ' + unmatched.length + ' item' + (unmatched.length!==1?'s were':'was') + ' not matched to catalog (' + unmatched.map(function(l){return l.desc;}).join(', ') + ') — add them manually.');
+    unmatched.forEach(function(line) {
+      _qbLines.push({ productId: null, noMatch: true, productName: line.desc, qty: line.qty });
+    });
+    qbRenderLines();
+    alert('✓ Quote builder pre-filled. ' + unmatched.length + ' item' + (unmatched.length!==1?'s have':' has') + ' no catalog match (' + unmatched.map(function(l){return l.desc;}).join(', ') + '). They are kept as flagged lines and will go to Odoo as a note for the rep. You can match them here first with Find match.');
   }
 }
 
