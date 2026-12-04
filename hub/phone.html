@@ -1,0 +1,570 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#12151b">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="OdooLink">
+<link rel="icon" href="data:,">
+<title>OdooLink Phone</title>
+<style>
+:root{--bg:#12151b;--surface:#1a1f28;--surface2:#232a36;--border:#323a49;--text:#eef1f6;--muted:#98a2b5;--accent:#5b8dd9;--success:#5fbf7a;--warning:#e0a94a;--danger:#e0655a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;overflow-wrap:anywhere}
+header{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:10px;background:var(--surface);border-bottom:1px solid var(--border);padding:calc(10px + env(safe-area-inset-top)) 12px 10px}
+header h1{flex:1;margin:0;font-size:1rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+main{padding:12px 12px 110px;max-width:640px;margin:0 auto}
+button,input,select,textarea{font:inherit;color:var(--text)}
+input,select,textarea{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:10px;font-size:16px}
+textarea{min-height:110px;resize:vertical}
+input[type=checkbox]{width:22px;height:22px;flex:none}
+label{display:block;font-size:.78rem;color:var(--muted);margin:10px 0 4px}
+.btn{background:var(--surface2);border:1px solid var(--border);border-radius:9px;padding:10px 14px;min-height:44px;cursor:pointer;text-decoration:none;color:var(--text);display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:#fff;font-weight:600}
+.btn.block{width:100%;margin-top:14px}
+.btn.small{min-height:34px;padding:5px 10px;font-size:.8rem}
+.btn:disabled{opacity:.5}
+.row{display:flex;gap:8px;align-items:center}
+.row>*{flex:1;min-width:0}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:12px;margin-bottom:10px}
+.mail{display:block;width:100%;text-align:left;cursor:pointer}
+.mail .from{font-weight:600}
+.mail.read .from{font-weight:400}
+.muted{color:var(--muted);font-size:.8rem}
+.tag{display:inline-block;border:1px solid var(--success);color:var(--success);border-radius:20px;padding:0 8px;font-size:.72rem;margin-right:5px}
+.msg{border-radius:9px;padding:10px;margin-top:10px;border:1px solid var(--border);background:var(--surface2)}
+.msg.ok{border-color:var(--success)}.msg.warn{border-color:var(--warning)}.msg.err{border-color:var(--danger)}
+a{color:var(--accent)}
+.bar{position:fixed;left:0;right:0;bottom:0;display:flex;gap:6px;background:var(--surface);border-top:1px solid var(--border);padding:10px 10px calc(10px + env(safe-area-inset-bottom));z-index:6}
+.bar .btn{flex:1;padding:8px 4px;font-size:.86rem}
+.bar .btn.on{border-color:var(--accent);color:var(--accent)}
+.line{border:1px solid var(--border);border-radius:10px;padding:10px;margin-top:8px}
+.line.ok{border-color:#35654a}.line.no{border-color:#7a5a2a}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+pre{white-space:pre-wrap;font:inherit;font-size:.86rem;margin:8px 0 0}
+summary{cursor:pointer;color:var(--muted)}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<header>
+  <button class="btn small" id="back" hidden>‹ Inbox</button>
+  <h1 id="title">OdooLink</h1>
+  <button class="btn small" id="refresh" hidden>↻</button>
+  <button class="btn small" id="signout" hidden>Sign out</button>
+</header>
+<main>
+  <form id="v-login" class="card" hidden>
+    <label for="pw">Hub password</label>
+    <input id="pw" type="password" autocomplete="current-password">
+    <button class="btn primary block">Sign in</button>
+    <div id="login-msg"></div>
+  </form>
+  <section id="v-inbox" hidden>
+    <div id="inbox-msg"></div>
+    <div id="list"></div>
+    <button class="btn block" id="more" hidden>Load more</button>
+  </section>
+  <section id="v-mail" hidden>
+    <div class="card">
+      <div id="m-head"></div>
+      <label for="c-pick">Customer address</label>
+      <select id="c-pick"></select>
+      <input id="c-email" type="email" placeholder="customer@email.com" style="margin-top:6px" autocapitalize="off">
+      <div class="row">
+        <div><label for="c-name">Name</label><input id="c-name"></div>
+        <div><label for="c-phone">Phone</label><input id="c-phone" type="tel"></div>
+      </div>
+      <div class="row" style="margin-top:10px"><a class="btn" id="c-call">📞 Call</a><a class="btn" id="c-text">💬 Text</a></div>
+    </div>
+    <div class="card" id="snap"></div>
+    <div id="panel"></div>
+    <details class="card"><summary>Email text</summary><pre id="m-body"></pre></details>
+  </section>
+</main>
+<nav class="bar" id="bar" hidden>
+  <button class="btn" data-act="build">→ Builder</button>
+  <button class="btn" data-act="log">📋 Log</button>
+  <button class="btn" data-act="act">📅</button>
+  <button class="btn" data-act="crm">📥 CRM</button>
+</nav>
+
+<script>
+// What the shared desktop code expects to find
+var odooUid = null, odooConfig = { url: '' }, _qbLines = [], _aliases = {};
+function escHtml(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
+async function api(path, data) {
+  let r;
+  try { r = await fetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(data || {}), signal: AbortSignal.timeout(75000) }); }
+  catch (e) { throw new Error('Cannot reach the hub. Is Tailscale on?'); }
+  const d = await r.json().catch(() => ({}));
+  if (r.status === 401 && path !== '/api/login') { showLogin(); throw new Error('Signed out. Sign in again.'); }
+  if (!r.ok) throw new Error(d.error || 'Hub error ' + r.status);
+  return d;
+}
+async function odooExecute(uid, model, method, args, kwargs) { return (await api('/api/odoo', { model, method, args: args || [], kwargs: kwargs || {} })).result; }
+</script>
+<script src="/lib.js"></script>
+<script>
+// Corrections are kept on the hub, so every phone shares them
+oelAliases = function() { return _aliases; };
+oelAliasSave = function(text, p) {
+  const k = oelAliasKey(text); if (!k || !p || !p.id) return;
+  _aliases[k] = { id: p.id, name: p.name };
+  api('/api/alias', { key: k, id: p.id, name: p.name }).catch(() => {});
+};
+
+const $ = id => document.getElementById(id);
+let emails = [], tags = {}, limit = 30, cur = null, lines = [], snapSeq = 0, panelSeq = 0, lists = null;
+const money = n => '$' + Number(n || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const say = (el, text, kind, html) => { el.innerHTML = text ? '<div class="msg ' + (kind || '') + '">' + escHtml(text) + (html || '') + '</div>' : ''; };
+const recordUrl = (model, id) => model === 'rental' ? odooConfig.url + '/odoo/rental/' + id : odooConfig.url + '/web#id=' + id + '&model=' + model + '&view_type=form';
+const openLink = (model, id) => ' <a href="' + escHtml(recordUrl(model, id)) + '" target="_blank" rel="noopener">Open in Odoo ↗</a>';
+const opts = (list, sel) => list.map(o => '<option value="' + escHtml(o[0]) + '"' + (String(o[0]) === String(sel) ? ' selected' : '') + '>' + escHtml(o[1]) + '</option>').join('');
+const keyOf = em => em.uid + '|' + em.date;
+const plus = days => { const d = new Date(); d.setDate(d.getDate() + days); return oelYmd(d); };
+
+function view(name) {
+  ['login', 'inbox', 'mail'].forEach(v => $('v-' + v).hidden = v !== name);
+  $('back').hidden = $('bar').hidden = name !== 'mail';
+  $('refresh').hidden = $('signout').hidden = name !== 'inbox';
+  $('title').textContent = name === 'inbox' ? 'Inbox' : name === 'mail' ? (cur.subject || '(no subject)') : 'OdooLink';
+  window.scrollTo(0, 0);
+}
+function showLogin() { odooUid = null; view('login'); }
+
+async function start() {
+  try {
+    const me = await api('/api/me');
+    odooUid = me.uid; odooConfig.url = me.url; odooConfig.user = me.user; tags = me.tags; _aliases = me.aliases;
+    view('inbox'); loadInbox();
+  } catch (e) {
+    if (!/Signed out/.test(e.message)) { view('login'); say($('login-msg'), e.message, 'err'); }
+  }
+}
+$('v-login').onsubmit = async ev => {
+  ev.preventDefault();
+  try { await api('/api/login', { password: $('pw').value }); $('pw').value = ''; say($('login-msg')); start(); }
+  catch (e) { say($('login-msg'), e.message, 'err'); }
+};
+$('signout').onclick = async () => { await api('/api/logout').catch(() => {}); emails = []; $('list').innerHTML = ''; showLogin(); };
+
+// ── Inbox ──
+function renderList() {
+  $('list').innerHTML = emails.map((em, i) => {
+    const name = String(em.sender || '').split('<')[0].replace(/["']/g, '').trim() || em.sender_email;
+    const d = new Date(em.date);
+    return '<button class="card mail' + (em.unread ? '' : ' read') + '" data-i="' + i + '"><div class="row"><div class="from">' + escHtml(name) + '</div><div class="muted" style="flex:none">' +
+      escHtml(isNaN(d) ? '' : d.toDateString() === new Date().toDateString() ? d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : d.toLocaleDateString([], { month: 'short', day: 'numeric' })) +
+      '</div></div><div>' + escHtml(em.subject || '(no subject)') + '</div><div>' +
+      (tags[keyOf(em)] || []).map(t => '<span class="tag">✓ ' + escHtml({ logged: 'Logged', quoted: 'Quoted', crm: 'In CRM', activity: 'Scheduled' }[t] || t) + '</span>').join('') + '</div></button>';
+  }).join('');
+}
+async function loadInbox() {
+  say($('inbox-msg'), 'Loading mail…');
+  try {
+    const [r, me] = await Promise.all([api('/api/inbox', { limit }), api('/api/me')]);
+    emails = r.emails; tags = me.tags; _aliases = me.aliases;
+    say($('inbox-msg'), emails.length ? '' : 'The inbox is empty.');
+    renderList(); $('more').hidden = emails.length < limit || limit >= 150;
+  } catch (e) { say($('inbox-msg'), e.message, 'err'); }
+}
+$('refresh').onclick = loadInbox;
+$('more').onclick = () => { limit += 30; loadInbox(); };
+$('list').onclick = ev => { const b = ev.target.closest('[data-i]'); if (b) openMail(emails[+b.dataset.i]); };
+$('back').onclick = () => history.back();
+window.onpopstate = () => { if (odooUid) { cur = null; view('inbox'); renderList(); } };
+async function mark(em, tag) {
+  try { tags = (await api('/api/tag', { key: keyOf(em), tag })).tags; } catch (e) { console.warn(e.message); }
+}
+
+// ── One email ──
+// false once another email, button or customer replaced the form being loaded
+const stillWanted = (em, seq) => cur === em && seq === panelSeq;
+async function openMail(em) {
+  cur = em; lines = []; panelSeq++;
+  history.pushState({ mail: 1 }, '');
+  view('mail');
+  $('m-head').innerHTML = '<div><strong>' + escHtml(em.subject || '(no subject)') + '</strong></div><div class="muted">' + escHtml(em.sender) + '<br>' + escHtml(em.date) + '</div>';
+  $('m-body').textContent = ''; $('c-email').value = $('c-name').value = $('c-phone').value = ''; $('c-pick').innerHTML = '';
+  say($('panel')); setBar(); say($('snap'), 'Loading email…');
+  $('bar').querySelectorAll('button').forEach(b => b.disabled = true);
+  try {
+    if (em.body === undefined) em.body = (await api('/api/body', { uid: em.uid })).body;
+  } catch (e) { if (cur === em) say($('snap'), e.message, 'err'); return; }
+  if (cur !== em) return;
+  em.clean = cleanEmailBody(em.body);
+  $('m-body').textContent = em.clean;
+  const c = oelCustomer(em.body, em.sender, em.sender_email, em);
+  const ph = /(\+?1?[\s.\-]?\(?\d{3}\)?[\s.\-]?\d{3}[\s.\-]?\d{4})/.exec(em.clean);
+  $('c-pick').innerHTML = opts([['', 'Addresses found (' + c.list.length + ')…']].concat(c.list.map(x => [x.email, x.email + '  (' + x.tag + ')'])), c.email);
+  $('c-email').value = c.email && !oelIsOurs(c.email) ? c.email : '';
+  $('c-name').value = c.name || '';
+  $('c-phone').value = c.phone || (ph ? ph[1].trim() : '');
+  phoneLinks();
+  $('bar').querySelectorAll('button').forEach(b => b.disabled = false);
+  loadSnapshot();
+}
+function phoneLinks() {
+  const n = $('c-phone').value.replace(/[^\d+]/g, '');
+  [['c-call', 'tel:'], ['c-text', 'sms:']].forEach(([id, p]) => { if (n.length >= 7) $(id).href = p + n; else $(id).removeAttribute('href'); $(id).style.opacity = n.length >= 7 ? 1 : .4; });
+}
+$('c-phone').oninput = phoneLinks;
+function emailChosen() {
+  const em = cur, a = $('c-email').value.trim();
+  em._custEmail = a || undefined;
+  const c = oelCustomer(em.body, em.sender, em.sender_email, em);
+  const disp = String(em.sender || '').split('<')[0].replace(/["']/g, '').trim();
+  if (c.name) $('c-name').value = c.name; else if (c.isForm || oelAddr(a) !== c.from) $('c-name').value = ''; else $('c-name').value = /@/.test(disp) ? '' : disp;
+  if (c.phone) { $('c-phone').value = c.phone; phoneLinks(); }
+  panelSeq++; say($('panel')); setBar();   // an open form still shows the previous customer
+  loadSnapshot();
+}
+$('c-pick').onchange = () => { if ($('c-pick').value) { $('c-email').value = $('c-pick').value; emailChosen(); } };
+$('c-email').onchange = emailChosen;
+
+// Who is this to Odoo already?
+async function findCustomer(email) {
+  const out = { partners: [], leads: [], orders: [] };
+  if (!email || oelIsOurs(email)) return out;
+  const found = await odooExecute(odooUid, 'res.partner', 'search_read', [[['email', '=ilike', email]]], { fields: ['name', 'email', 'phone', 'parent_id'], limit: 8 });
+  out.partners = found.filter(p => String(p.email || '').toLowerCase() === email.toLowerCase());
+  const ids = [...new Set(out.partners.flatMap(p => [p.id, p.parent_id && p.parent_id[0]]).filter(Boolean))];
+  const who = ids.length ? ['|', ['partner_id', 'in', ids], ['email_from', '=ilike', email]] : [['email_from', '=ilike', email]];
+  [out.leads, out.orders] = await Promise.all([
+    odooExecute(odooUid, 'crm.lead', 'search_read', [who.concat([['active', '=', true], ['type', '=', 'opportunity']])], { fields: ['name', 'stage_id', 'user_id', 'expected_revenue'], limit: 5, order: 'write_date desc' }),
+    ids.length ? odooExecute(odooUid, 'sale.order', 'search_read', [[['partner_id', 'in', ids], ['state', '!=', 'cancel']]], { fields: ['name', 'state', 'amount_total', 'date_order', 'is_rental_order'], limit: 5, order: 'id desc' }) : []
+  ]);
+  return out;
+}
+async function loadSnapshot() {
+  const el = $('snap'), seq = ++snapSeq, email = $('c-email').value.trim();
+  if (!email) return say(el, 'Choose the customer’s email to see what Odoo already has.', 'warn');
+  if (oelIsOurs(email)) return say(el, 'That is a website or company address. Choose the customer’s.', 'warn');
+  say(el, 'Checking Odoo…');
+  try {
+    const s = await findCustomer(email);
+    if (seq !== snapSeq) return;
+    const p = s.partners[0];
+    el.innerHTML = '<div><strong>' + (p ? '✓ Existing contact: ' + escHtml(p.name) : 'No contact with this email yet') + '</strong>' + (p ? openLink('res.partner', p.id) : '') + '</div>' +
+      (p && p.parent_id ? '<div class="muted">' + escHtml(p.parent_id[1]) + '</div>' : '') +
+      (s.partners.length > 1 ? '<div class="muted">⚠ ' + s.partners.length + ' contacts share this email</div>' : '') +
+      '<label>Open opportunities</label>' + (s.leads.length ? s.leads.map(l => '<div>' + escHtml(l.name) + ' <span class="muted">' + escHtml(l.stage_id ? l.stage_id[1] : '') + (l.user_id ? ' · ' + escHtml(l.user_id[1]) : '') + '</span>' + openLink('crm.lead', l.id) + '</div>').join('') : '<div class="muted">None</div>') +
+      '<label>Recent quotes and orders</label>' + (s.orders.length ? s.orders.map(o => '<div>' + escHtml(o.name) + ' · ' + money(o.amount_total) + ' <span class="muted">' + escHtml({ draft: 'Quote', sent: 'Sent', sale: 'Confirmed', done: 'Done' }[o.state] || o.state) + ' · ' + escHtml(String(o.date_order || '').slice(0, 10)) + '</span>' + openLink(o.is_rental_order ? 'rental' : 'sale.order', o.id) + '</div>').join('') : '<div class="muted">None</div>');
+  } catch (e) { if (seq === snapSeq) say(el, 'Could not check Odoo: ' + e.message, 'err'); }
+}
+
+function contact() {
+  const email = $('c-email').value.trim(), name = $('c-name').value.trim(), phone = $('c-phone').value.trim();
+  return { email, name, phone };
+}
+function requireCustomer() {
+  const c = contact();
+  if (!c.email || !oelAddr(c.email)) throw new Error('Choose or type the customer’s email first.');
+  if (oelIsOurs(c.email)) throw new Error('That is a website or company address. It cannot be saved as the customer.');
+  return c;
+}
+async function ensureContact() {
+  const c = requireCustomer();
+  const s = await findCustomer(c.email);
+  if (s.partners.length) return { id: s.partners[0].id, name: s.partners[0].name, created: false };
+  const vals = { name: c.name || c.email, email: c.email };
+  if (c.phone) vals.phone = c.phone;
+  const id = [].concat(await odooExecute(odooUid, 'res.partner', 'create', [vals]))[0];
+  return { id, name: vals.name, created: true };
+}
+async function getLists() {
+  if (lists) return lists;
+  const [users, types] = await Promise.all([
+    odooExecute(odooUid, 'res.users', 'search_read', [[['share', '=', false], ['active', '=', true]]], { limit: 300 }),
+    odooExecute(odooUid, 'mail.activity.type', 'search_read', [[['res_model', '=', false]]], { fields: ['name'], limit: 50 })
+  ]);
+  users.sort((a, b) => a.name.localeCompare(b.name));
+  return (lists = { users, types });
+}
+// Where a note or activity can go
+function targets(s, c) {
+  const list = [];
+  s.partners.forEach(p => {
+    list.push(['res.partner:' + p.id, 'Contact: ' + p.name]);
+    if (p.parent_id) list.push(['res.partner:' + p.parent_id[0], 'Company: ' + p.parent_id[1]]);
+  });
+  if (!s.partners.length) list.push(['new', '+ New contact: ' + (c.name || c.email)]);
+  s.leads.forEach(l => list.push(['crm.lead:' + l.id, 'Opportunity: ' + l.name]));
+  return list;
+}
+async function resolveTarget(value) {
+  if (value === 'new') { const p = await ensureContact(); return { model: 'res.partner', id: p.id }; }
+  const [model, id] = value.split(':');
+  return { model, id: +id };
+}
+
+// ── Panels ──
+function setBar(act) { $('bar').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.act === act)); }
+$('bar').onclick = async ev => {
+  const b = ev.target.closest('[data-act]'); if (!b) return;
+  const em = cur, panel = $('panel'), seq = ++panelSeq;
+  setBar(b.dataset.act); say(panel, 'Loading…'); panel.scrollIntoView({ behavior: 'smooth' });
+  try {
+    await ({ build: openBuilder, log: openLog, act: openActivity, crm: openCrm })[b.dataset.act](em, panel, seq);
+  } catch (e) { if (stillWanted(em, seq)) say(panel, e.message, 'err'); }
+};
+// One tap, one record: the button stays off while saving, and for good once something was created
+async function submit(btn, msg, work) {
+  btn.disabled = true; say(msg, 'Saving…');
+  const done = { made: false };
+  try { const r = await work(done); say(msg, r.text, r.kind || 'ok', r.html); btn.disabled = done.made; }
+  catch (e) {
+    say(msg, (done.made ? 'Partly saved: ' + done.what + ' Check Odoo before trying again. ' : '') + e.message, 'err', done.link || '');
+    btn.disabled = done.made;
+  }
+}
+
+async function openLog(em, panel, seq) {
+  const c = requireCustomer(), s = await findCustomer(c.email);
+  if (!stillWanted(em, seq)) return;
+  const who = (c.name ? c.name + ' ' : '') + '<' + c.email + '>';
+  panel.innerHTML = '<div class="card"><strong>📋 Log email</strong><label>Log on</label><select id="l-target">' + opts(targets(s, c)) + '</select>' +
+    '<label>Note (employees can read this)</label><textarea id="l-note" style="min-height:190px"></textarea>' +
+    '<label class="row" style="color:var(--text);font-size:.9rem"><input type="checkbox" id="l-fu"><span>Also schedule a follow-up</span></label>' +
+    '<div id="l-fubox" hidden><label>In how many days</label><input id="l-days" type="number" min="1" value="14"></div>' +
+    '<button class="btn primary block" id="l-go">Log note</button><div id="l-msg"></div></div>';
+  $('l-note').value = 'Email from: ' + who + '\nSubject: ' + em.subject + '\n\n--- Email body ---\n' + em.clean.slice(0, 1200);
+  $('l-fu').onchange = () => { $('l-fubox').hidden = !$('l-fu').checked; $('l-go').textContent = $('l-fu').checked ? 'Log note + follow-up' : 'Log note'; };
+  $('l-go').onclick = () => submit($('l-go'), $('l-msg'), async done => {
+    const note = $('l-note').value.trim(), fu = $('l-fu').checked, days = parseInt($('l-days').value);
+    if (!note) throw new Error('The note is empty.');
+    if (fu && !(days > 0)) throw new Error('Enter the number of days, or untick the follow-up.');
+    const t = await resolveTarget($('l-target').value);
+    const n = _oelBuildNote('Email logged', em.subject, note);
+    await api('/api/note', { model: t.model, id: t.id, text: n.text, html: n.html });
+    done.made = true; done.what = 'the note was logged.'; done.link = openLink(t.model, t.id);
+    mark(em, 'logged');
+    if (fu) await api('/api/activity', { model: t.model, id: t.id, summary: _oelFu(em.subject), date: plus(days) });
+    return { text: 'Logged' + (fu ? ', follow-up due ' + plus(days) : ', no follow-up') + '.', html: done.link };
+  });
+}
+
+function dateChips(inputId) {
+  return '<div class="chips">' + [['Today', 0], ['Tomorrow', 1], ['3 days', 3], ['1 week', 7], ['2 weeks', 14]].map(x => '<button type="button" class="btn small" data-days="' + x[1] + '" data-for="' + inputId + '">' + x[0] + '</button>').join('') + '</div>';
+}
+document.addEventListener('click', ev => { const b = ev.target.closest('[data-days]'); if (b) $(b.dataset.for).value = plus(+b.dataset.days); });
+
+async function openActivity(em, panel, seq) {
+  const c = requireCustomer();
+  const [s, l] = await Promise.all([findCustomer(c.email), getLists()]);
+  if (!stillWanted(em, seq)) return;
+  panel.innerHTML = '<div class="card"><strong>📅 Schedule activity</strong><label>On</label><select id="a-target">' + opts(targets(s, c)) + '</select>' +
+    '<label>Summary</label><input id="a-sum"><label>Type</label><select id="a-type">' + opts([['', 'Default']].concat(l.types.map(t => [t.id, t.name]))) + '</select>' +
+    '<label>Due</label><input id="a-date" type="date">' + dateChips('a-date') +
+    '<label>Assigned to</label><select id="a-user">' + opts(l.users.map(u => [u.id, u.name]), odooUid) + '</select>' +
+    '<label>Note</label><textarea id="a-note"></textarea><button class="btn primary block" id="a-go">Schedule</button><div id="a-msg"></div></div>';
+  $('a-sum').value = _oelFu(String(em.subject || c.name).replace(/^\s*((re|fw|fwd):\s*)+/i, ''));
+  $('a-date').value = plus(1);
+  $('a-go').onclick = () => submit($('a-go'), $('a-msg'), async done => {
+    const summary = $('a-sum').value.trim(), due = $('a-date').value;
+    if (!summary || !due) throw new Error('Enter a summary and a due date.');
+    const t = await resolveTarget($('a-target').value);
+    await api('/api/activity', { model: t.model, id: t.id, summary, date: due, type_id: +$('a-type').value || 0, user_id: +$('a-user').value, note: $('a-note').value.trim() });
+    done.made = true; mark(em, 'activity');
+    return { text: 'Scheduled for ' + due + '.', html: openLink(t.model, t.id) };
+  });
+}
+
+async function openCrm(em, panel, seq) {
+  const c = requireCustomer(), l = await getLists();
+  if (!stillWanted(em, seq)) return;
+  panel.innerHTML = '<div class="card"><strong>📥 Send to CRM</strong><label>Opportunity name</label><input id="r-name">' +
+    '<label>Notes</label><textarea id="r-notes" style="min-height:160px"></textarea>' +
+    '<label>Salesperson</label><select id="r-user">' + opts(l.users.map(u => [u.id, u.name]), odooUid) + '</select>' +
+    '<label>Follow-up due</label><input id="r-date" type="date">' + dateChips('r-date') +
+    '<button class="btn primary block" id="r-go">Create opportunity</button><div id="r-msg"></div></div>';
+  $('r-name').value = _oelFu(c.name || c.email);
+  $('r-notes').value = em.clean.slice(0, 1500);
+  $('r-date').value = plus(0);
+  let force = false;
+  $('r-go').onclick = () => submit($('r-go'), $('r-msg'), async done => {
+    const k = requireCustomer(), title = $('r-name').value.trim(), notes = $('r-notes').value.trim(), user = +$('r-user').value, due = $('r-date').value;
+    if (!title || !due) throw new Error('Enter a name and a follow-up date.');
+    if (!force) {
+      const dom = k.phone ? ['|', ['email_from', '=ilike', k.email], ['phone', '=', k.phone]] : [['email_from', '=ilike', k.email]];
+      const same = await odooExecute(odooUid, 'crm.lead', 'search_read', [dom.concat([['type', '=', 'opportunity']])], { fields: ['name', 'stage_id'], limit: 5 });
+      if (same.length) {
+        force = true; $('r-go').textContent = 'Create anyway';
+        return { kind: 'warn', text: 'Already in the CRM. Tap “Create anyway” only if this is a new job.', html: same.map(x => '<div>' + escHtml(x.name) + ' (' + escHtml(x.stage_id ? x.stage_id[1] : '') + ')' + openLink('crm.lead', x.id) + '</div>').join('') };
+      }
+    }
+    const p = await ensureContact();
+    const vals = { name: title, type: 'opportunity', partner_id: p.id, user_id: user, description: notes, email_from: k.email };
+    if (k.phone) vals.phone = k.phone;
+    const leadId = [].concat(await odooExecute(odooUid, 'crm.lead', 'create', [vals]))[0];
+    done.made = true; done.what = 'the opportunity was created.'; done.link = openLink('crm.lead', leadId);
+    mark(em, 'crm');
+    const n = _oelBuildNote('Lead captured — phone inbox', em.subject, 'Email from: ' + em.sender + '\n\n' + notes, [['Date', em.date]]);
+    await api('/api/note', { model: 'crm.lead', id: leadId, text: n.text, html: n.html });
+    await api('/api/activity', { model: 'crm.lead', id: leadId, user_id: user, date: due, summary: 'New lead: ' + (k.name || k.email), note: 'Captured from phone inbox on ' + plus(0) + '.' });
+    return { text: 'Opportunity created' + (p.created ? ' with a new contact' : ' on ' + p.name) + '.', html: done.link };
+  });
+}
+
+// ── → Builder ──
+// Same questions the desktop Smart Builder asks the AI
+async function aiRead(raw, ref) {
+  const ask = async (prompt, max_tokens) => (await api('/api/ai', { prompt, max_tokens })).text;
+  const field = (text, label) => { const m = text.match(new RegExp('^[\\s*-]*' + label + '\\**[ \\t]*:\\**[ \\t]*(.*)$', 'im')); return m ? m[1].trim().replace(/^["']|["']$/g, '') : ''; };
+  const [info, equip, notes] = await Promise.all([
+    ask('This request was received on ' + ref.toLocaleDateString('en-US', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' }) + ' (' + oelYmd(ref) + ').\n' +
+      'Work out words like "tomorrow" or "next Friday" from that date. If no year is written, use the next such date after it. Never invent a date or time.\n' +
+      'Extract the following from this AV rental request. Output ONLY these labeled lines, one per line.\nIf a value is not present, output the label with empty value.\n' +
+      'Customer: (full name or company if no person name)\nPhone: (phone number)\nEmail: (email address)\nCompany: (company or organization name)\n' +
+      'EventDate: (event/setup start date as YYYY-MM-DD)\nStartTime: (delivery/setup/start time as 24-hour HH:MM, only if written)\n' +
+      'ReturnDate: (strike/pickup/end date as YYYY-MM-DD)\nReturnTime: (strike/pickup/end time as 24-hour HH:MM, only if written)\n' +
+      'DateText: (copy the exact words from the request that mention dates and times)\nVenue: (venue name and city)\n\nREQUEST:\n' + raw, 300),
+    ask('List every piece of equipment or rental item mentioned in this AV rental request.\nOutput ONLY a plain list, one item per line, in this exact format:\nQTY x ITEM DESCRIPTION\nIf quantity is not specified, use 1.\n' +
+      'Include ALL AV, audio, video, lighting, staging, labor, and tech items.\nKeep a combined item such as "pipe and drape" on one line. Keep sizes and model numbers.\nDo not include notes, conditions, or explanations — items only.\n\nREQUEST:\n' + raw, 500),
+    ask('From this AV rental request, write a concise notes summary covering:\n- Room/space setup details and special instructions\n- Timeline and schedule specifics\n- Labor requirements\n- Client-supplied items\n- Any conditions or special requirements\nWrite in plain text, 3-8 sentences. Do not repeat equipment lists.\n\nREQUEST:\n' + raw, 400)
+  ]);
+  const items = equip.split('\n').map(l => l.trim()).filter(l => l && !/:$/.test(l) && !/^(none|n\/a)$/i.test(l)).map(l => {
+    const m = l.match(/^(\d+)\s*[x×]\s*(.+)$/i) || l.match(/^(\d+)\s+(.{5,})$/);
+    return m ? { qty: parseInt(m[1]), desc: m[2].trim() } : { qty: 1, desc: l.replace(/^[-*•]\s*/, '').trim() };
+  }).filter(x => x.desc.length > 2);
+  return { field: k => field(info, k), items, notes };
+}
+
+async function openBuilder(em, panel, seq) {
+  say(panel, 'Reading the request and matching your catalog… (up to a minute)');
+  const body = em.clean;
+  const raw = lazParseFormNotification(em.body) ? body : 'From: ' + (em.sender || '') + '\nSubject: ' + (em.subject || '') + '\n\n' + body;
+  const got = new Date(em.date), ref = isNaN(got) ? new Date() : got;
+  if (!em.ai) em.ai = await aiRead(raw.slice(0, 12000), ref);
+  const ai = em.ai;
+  if (!stillWanted(em, seq)) return;
+  window._oelPickCtx = null;
+  const k = contact();
+  if (!k.name) $('c-name').value = ai.field('Customer');
+  if (!k.phone) { $('c-phone').value = ai.field('Phone'); phoneLinks(); }
+  const read = oelAddr(ai.field('Email'));
+  if (!k.email && read && !oelIsOurs(read)) { $('c-email').value = read; loadSnapshot(); }
+  const when = oelResolveDates({ start: ai.field('EventDate'), end: ai.field('ReturnDate'), startTime: ai.field('StartTime'), endTime: ai.field('ReturnTime') }, raw, ref);
+  const found = [];
+  for (const it of ai.items) {
+    const m = await oelMatchProduct(it.desc);
+    found.push({ desc: it.desc, qty: Math.max(1, it.qty || 1), pick: m.pick, remembered: m.remembered, choices: m.choices, open: !m.pick });
+  }
+  if (!stillWanted(em, seq)) return;
+  lines = found;
+  const c = contact();
+  const s = c.email && !oelIsOurs(c.email) ? await findCustomer(c.email) : { partners: [], leads: [] };
+  if (!stillWanted(em, seq)) return;
+  const said = ai.field('DateText');
+  panel.innerHTML = '<div class="card"><strong>→ Rental quote</strong>' +
+    (said || when.warn.length ? '<div class="msg ' + (when.warn.length ? 'warn' : '') + '">' + (said ? 'Request says: <strong>' + escHtml(said) + '</strong>' : '') + when.warn.map(w => '<div>⚠ ' + escHtml(w) + '</div>').join('') + '</div>' : '') +
+    '<label>Pickup / start</label><input type="datetime-local" id="qb-start-date"><label>Return</label><input type="datetime-local" id="qb-return-date">' +
+    '<label>Venue</label><input id="b-venue"><label>Notes</label><textarea id="b-notes"></textarea>' +
+    '<label>Equipment</label><div id="b-lines"></div><button class="btn small" id="b-add" style="margin-top:8px">+ Add item</button>' +
+    '<label>Opportunity</label><select id="b-opp">' + opts([['auto', 'Auto (latest open, else new)']].concat(s.leads.map(l => [l.id, l.name]), [['none', 'None']]), 'auto') + '</select>' +
+    '<button class="btn primary block" id="b-go">Create rental quote in Odoo</button><div id="b-msg"></div></div>';
+  $('qb-start-date').value = when.start ? when.start + 'T' + when.startTime : '';
+  $('qb-return-date').value = when.end ? when.end + 'T' + when.endTime : '';
+  $('b-venue').value = ai.field('Venue'); $('b-notes').value = ai.notes;
+  renderLines();
+  $('b-add').onclick = () => { lines.push({ desc: '', qty: 1, pick: null, choices: [], open: true, manual: true }); renderLines(); };
+  $('b-go').onclick = () => submit($('b-go'), $('b-msg'), done => createQuote(em, done));
+}
+
+function choiceButtons(i, list) {
+  return list.map((p, j) => '<button class="btn small" data-pick="' + i + ':' + j + '">' + escHtml(p.name) + (p.list_price ? ' · ' + money(p.list_price) : '') + (p.rent === false ? ' · not rental' : '') + '</button>').join('') || '<span class="muted">Nothing found. Try another word.</span>';
+}
+function renderLines() {
+  $('b-lines').innerHTML = lines.map((l, i) => '<div class="line ' + (l.pick ? 'ok' : 'no') + '"><div class="row"><div>' +
+    (l.manual ? '<span class="muted">Added by you</span>' : escHtml(l.desc)) + '</div><input type="number" min="1" value="' + l.qty + '" data-qty="' + i + '" style="flex:0 0 70px" aria-label="Quantity">' +
+    '<button class="btn small" data-del="' + i + '" style="flex:none">✕</button></div>' +
+    (l.pick ? '<div style="color:var(--success)">✓ ' + escHtml(l.pick.name) + (l.remembered ? ' (remembered)' : '') + ' <button class="btn small" data-open="' + i + '">change</button></div>'
+            : '<div style="color:var(--warning)">⚠ Pick one, or it goes to Odoo as a note</div>') +
+    '<div' + (l.open ? '' : ' hidden') + '><input data-search="' + i + '" placeholder="Search catalog…" style="margin-top:8px" value="' + escHtml(l.q || '') + '"><div class="chips" id="b-ch-' + i + '">' +
+    (l.manual && !l.q ? '' : choiceButtons(i, l.found || l.choices)) + '</div></div></div>').join('') || '<div class="muted">No equipment found in the email.</div>';
+}
+$('panel').addEventListener('click', ev => {
+  const t = ev.target.closest('[data-pick],[data-del],[data-open]'); if (!t) return;
+  if (t.dataset.del !== undefined) lines.splice(+t.dataset.del, 1);
+  else if (t.dataset.open !== undefined) { const l = lines[+t.dataset.open]; l.open = !l.open; }
+  else {
+    const [i, j] = t.dataset.pick.split(':').map(Number), l = lines[i], p = (l.found || l.choices)[j];
+    if (!p) return;
+    l.pick = { id: p.id, name: p.name, list_price: p.list_price }; l.open = false; l.remembered = false;
+    if (l.manual) l.desc = p.name; else oelAliasSave(l.desc, p);
+  }
+  renderLines();
+});
+$('panel').addEventListener('input', async ev => {
+  const t = ev.target;
+  if (t.dataset.qty !== undefined) lines[+t.dataset.qty].qty = Math.max(1, parseInt(t.value) || 1);
+  if (t.dataset.search === undefined) return;
+  const i = +t.dataset.search, l = lines[i], q = t.value.trim();
+  l.q = t.value;
+  const list = q.length < 2 ? l.choices : await oelProductSearch(q, 10);
+  if (lines[i] !== l || t.value.trim() !== q) return;
+  l.found = q.length < 2 ? null : list;
+  $('b-ch-' + i).innerHTML = choiceButtons(i, list);
+});
+
+async function createQuote(em, done) {
+  const start = $('qb-start-date').value, end = $('qb-return-date').value;
+  requireCustomer();
+  if (!start || !end) throw new Error('Set both the pickup and return date.');
+  if (new Date(end) <= new Date(start)) throw new Error('Return must be after pickup.');
+  const use = lines.filter(l => l.pick || (l.desc && !l.manual));
+  if (!use.length) throw new Error('Add at least one item.');
+  const venue = $('b-venue').value.trim(), notes = $('b-notes').value.trim(), oppMode = $('b-opp').value;
+  _qbLines = use.map(l => l.pick ? { productId: l.pick.id, productName: l.pick.name, qty: l.qty } : { productId: null, noMatch: true, productName: l.desc, qty: l.qty });
+  await qbEnsurePrices();
+  const partner = await ensureContact();
+  const vals = { partner_id: partner.id, is_rental_order: true };
+  const full = [venue ? 'Venue: ' + venue : '', notes].filter(Boolean).join('\n\n');
+  if (full) vals.note = full;
+  let opp = null, oppWarn = '';
+  try {
+    opp = await _oelEnsureOpportunity(partner.id, { mode: oppMode, name: 'Rental — ' + (venue || partner.name) });
+    if (opp) vals.opportunity_id = opp.id;
+  } catch (e) { oppWarn = ' Could not link an opportunity: ' + e.message; }
+  const dates = { rental_start_date: oelToOdooDateTime(start), rental_return_date: oelToOdooDateTime(end) };
+  let orderId;
+  try { orderId = await odooExecute(odooUid, 'sale.order', 'create', [Object.assign({}, vals, dates)]); }
+  catch (e) {
+    if (!/rental_(start|return)_date/.test(e.message)) throw e;
+    orderId = await odooExecute(odooUid, 'sale.order', 'create', [vals]);
+  }
+  orderId = [].concat(orderId)[0];
+  done.made = true; done.what = 'the quote exists but is incomplete.'; done.link = openLink('rental', orderId);
+  mark(em, 'quoted');
+  const failed = [];
+  for (const l of _qbLines) {
+    try {
+      if (l.noMatch) {
+        await odooExecute(odooUid, 'sale.order.line', 'create', [{ order_id: orderId, display_type: 'line_note', name: '⚠ NOT IN CATALOG — ' + l.qty + ' × ' + l.productName + ' — add this item or find an alternate in Odoo' }]);
+      } else {
+        const v = { order_id: orderId, product_id: l.productId, product_uom_qty: l.qty, is_rental: true, start_date: dates.rental_start_date, return_date: dates.rental_return_date };
+        if (l.price > 0) v.price_unit = l.price;
+        await odooExecute(odooUid, 'sale.order.line', 'create', [v]);
+      }
+    } catch (e) { failed.push(l.qty + ' × ' + l.productName + ' (' + e.message + ')'); }
+  }
+  let order = [];
+  try { order = await odooExecute(odooUid, 'sale.order', 'read', [[orderId]], { fields: ['name', 'amount_total'] }); } catch (e) {}
+  const o = order[0] || {};
+  if (opp && (opp.created || !opp.revenue) && o.amount_total) { try { await odooExecute(odooUid, 'crm.lead', 'write', [[opp.id], { expected_revenue: o.amount_total }]); } catch (e) {} }
+  const notesN = _qbLines.filter(l => l.noMatch).length;
+  return {
+    kind: failed.length || oppWarn ? 'warn' : 'ok',
+    text: 'Quote ' + (o.name || orderId) + ' created' + (o.amount_total ? ', ' + money(o.amount_total) : '') + (notesN ? ', ' + notesN + ' not-in-catalog note(s)' : '') + '.' +
+      (failed.length ? ' ⚠ Add these by hand: ' + failed.join('; ') : '') + oppWarn,
+    html: openLink('rental', orderId) + (opp ? '<div>' + (opp.created ? 'New opportunity' : 'Linked opportunity') + openLink('crm.lead', opp.id) + '</div>' : '')
+  };
+}
+
+start();
+</script>
+</body>
+</html>

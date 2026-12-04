@@ -107,6 +107,7 @@ If you change `server.py`, `imap_server.py` or `start.bat`, also refresh the emb
 
 | Version | Highlights |
 |---------|-----------|
+| **v15.87** | New Phone Hub (`hub/`): a password-protected phone page for the inbox with → Builder, Log, activity and CRM, call/text, customer snapshot and row tags. Runs in Docker/Dockge; the desktop app is unchanged. |
 | **v15.86** | **Smart Builder**: product search finds words in any order, with plurals, synonyms and small typos. A product is only auto-picked when the answer is clear; otherwise tap one of the choices, and the app remembers it. Dates are read against the day the email arrived, with the wording shown and every assumption flagged, and start/return times are editable. Pickup and return are now sent to Odoo in UTC, so they no longer show hours early. A new request no longer inherits the previous quote's lines, dates or customer. |
 | **v15.85** | Dates now follow your own time zone throughout the app. In the US evening, follow-up due dates, "today", overdue flags, date pickers and file names no longer jump a day ahead. |
 | **v15.84** | **Pipeline Health**: overdue activities can be filtered by assignee, type, days late and search; export and bulk actions follow the filter. Activities due today are no longer counted as overdue in the evening. Changing the stale-quote or idle-lead days now refreshes the lists. |

@@ -1,0 +1,33 @@
+services:
+  odoolink-hub:
+    image: python:3.12-alpine
+    container_name: odoolink-hub
+    restart: unless-stopped
+    ports:
+      - "8790:8790"
+    # Fetches the current OdooLink code from GitHub each time it starts (restart = update)
+    command:
+      - sh
+      - -c
+      - >-
+        mkdir -p /tmp/src &&
+        wget -qO /tmp/src.tgz https://codeload.github.com/johnlaz/odoolink/tar.gz/refs/heads/main &&
+        tar -xzf /tmp/src.tgz -C /tmp/src --strip-components=1 &&
+        exec python /tmp/src/hub/hub.py
+    environment:
+      HUB_PASSWORD: ${HUB_PASSWORD}
+      ODOO_URL: ${ODOO_URL}
+      ODOO_DB: ${ODOO_DB}
+      ODOO_USER: ${ODOO_USER}
+      ODOO_API_KEY: ${ODOO_API_KEY}
+      IMAP_HOST: ${IMAP_HOST}
+      IMAP_PORT: ${IMAP_PORT:-993}
+      IMAP_EMAIL: ${IMAP_EMAIL}
+      IMAP_PASSWORD: ${IMAP_PASSWORD}
+      GROQ_API_KEY: ${GROQ_API_KEY}
+      GROQ_MODEL: ${GROQ_MODEL:-qwen/qwen3.8-27b}
+      TZ: America/New_York
+    volumes:
+      - ./data:/data
+    security_opt:
+      - no-new-privileges:true
