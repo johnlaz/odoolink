@@ -19,7 +19,7 @@ PORT       = 7843
 PROXY_PORT = 7842
 GROQ_ENDPOINT = 'https://api.groq.com/openai/v1/chat/completions'
 GROQ_MODEL    = 'llama-3.3-70b-versatile'
-BUILD         = '15.59'   # keep equal to <meta name="oel-version"> in index.html
+BUILD         = '15.85'   # keep equal to <meta name="oel-version"> in index.html
 
 # ─── Scan progress (polled via GET /status) ───────────────────────────────────
 
@@ -57,6 +57,7 @@ def strip_html(text):
     text = re.sub(r'<([a-zA-Z0-9._%+\-]+@[a-zA-Z0-9.\-]+\.[a-zA-Z]{2,})>',
                   r'[\1]', text)
     text = re.sub(r'<(style|script)[^>]*>.*?</\1>', '', text, flags=re.DOTALL | re.IGNORECASE)
+    text = re.sub(r'</t[dh]>', '\t', text, flags=re.IGNORECASE)   # keep table label and value apart
     text = re.sub(r'<(br|p|div|tr|li|h[1-6])\b[^>]*>', '\n', text, flags=re.IGNORECASE)
     text = re.sub(r'</(p|div|tr|li|h[1-6])>', '\n', text, flags=re.IGNORECASE)
     text = re.sub(r'<[^>]+>', '', text)
