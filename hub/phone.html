@@ -314,7 +314,8 @@ $('bar').onclick = async ev => {
   } catch (e) { if (stillWanted(em, seq)) say(panel, e.message, 'err'); }
 };
 // One tap, one record: the button stays off while saving, and for good once something was created
-async function submit(btn, msg, work) {
+async function submit(btn, msg, work, ask) {
+  if (ask) { let q; try { q = ask(); } catch (e) { return say(msg, e.message, 'err'); } if (!confirm(q)) return say(msg, 'Cancelled. Nothing was saved.'); }
   btn.disabled = true; say(msg, 'Saving…');
   const done = { made: false };
   try { const r = await work(done); say(msg, r.text, r.kind || 'ok', r.html); btn.disabled = done.made; }
@@ -346,7 +347,7 @@ async function openLog(em, panel, seq) {
     mark(em, 'logged');
     if (fu) await api('/api/activity', { model: t.model, id: t.id, summary: _oelFu(em.subject), date: plus(days) });
     return { text: 'Logged' + (fu ? ', follow-up due ' + plus(days) : ', no follow-up') + '.', html: done.link };
-  });
+  }, () => { const k = requireCustomer(); return 'Log this note on: ' + $('l-target').selectedOptions[0].text + '?\n\nEmail: ' + k.email + ($('l-fu').checked ? '\nAlso schedules a follow-up in ' + $('l-days').value + ' day(s).' : '\nNo follow-up.'); });
 }
 
 function dateChips(inputId) {
@@ -372,7 +373,7 @@ async function openActivity(em, panel, seq) {
     await api('/api/activity', { model: t.model, id: t.id, summary, date: due, type_id: +$('a-type').value || 0, user_id: +$('a-user').value, note: $('a-note').value.trim() });
     done.made = true; mark(em, 'activity');
     return { text: 'Scheduled for ' + due + '.', html: openLink(t.model, t.id) };
-  });
+  }, () => 'Schedule "' + $('a-sum').value.trim() + '"\nOn: ' + $('a-target').selectedOptions[0].text + '\nDue: ' + $('a-date').value + '\nFor: ' + $('a-user').selectedOptions[0].text);
 }
 
 async function openCrm(em, panel, seq) {
@@ -408,7 +409,7 @@ async function openCrm(em, panel, seq) {
     await api('/api/note', { model: 'crm.lead', id: leadId, text: n.text, html: n.html });
     await api('/api/activity', { model: 'crm.lead', id: leadId, user_id: user, date: due, summary: 'New lead: ' + (k.name || k.email), note: 'Captured from phone inbox on ' + plus(0) + '.' });
     return { text: 'Opportunity created' + (p.created ? ' with a new contact' : ' on ' + p.name) + '.', html: done.link };
-  });
+  }, () => { const k = requireCustomer(); return 'Create a NEW opportunity?\n\n"' + $('r-name').value.trim() + '"\nCustomer: ' + (k.name || k.email) + ' <' + k.email + '> (' + (/Existing contact/.test($('snap').innerText) ? 'existing contact' : 'NEW contact') + ')\nSalesperson: ' + $('r-user').selectedOptions[0].text + '\nFollow-up: ' + $('r-date').value + (force ? '\n\nYou chose to create it even though one exists.' : ''); });
 }
 
 // ── → Builder ──
@@ -473,7 +474,7 @@ async function openBuilder(em, panel, seq) {
   $('b-venue').value = ai.field('Venue'); $('b-notes').value = ai.notes;
   renderLines();
   $('b-add').onclick = () => { lines.push({ desc: '', qty: 1, pick: null, choices: [], open: true, manual: true }); renderLines(); };
-  $('b-go').onclick = () => submit($('b-go'), $('b-msg'), done => createQuote(em, done));
+  $('b-go').onclick = () => submit($('b-go'), $('b-msg'), done => createQuote(em, done), () => { const k = requireCustomer(), n = lines.filter(l => l.pick).length, m = lines.filter(l => !l.pick && l.desc && !l.manual).length; return 'Create a rental quote?\n\nCustomer: ' + (k.name || k.email) + ' <' + k.email + '> (' + (/Existing contact/.test($('snap').innerText) ? 'existing contact' : 'NEW contact') + ')\n' + $('qb-start-date').value.replace('T', ' ') + '  to  ' + $('qb-return-date').value.replace('T', ' ') + '\n' + n + ' item(s)' + (m ? ' + ' + m + ' not in catalog (added as notes)' : '') + '\nOpportunity: ' + $('b-opp').selectedOptions[0].text + (/Existing|NEW/.test('') ? '' : '') + '\n\nThis creates records in Odoo.'; });
 }
 
 function choiceButtons(i, list) {
