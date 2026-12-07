@@ -367,6 +367,11 @@ ROUTES = {'/api/me': api_me, '/api/odoo': lambda d: {'result': api_odoo(d)}, '/a
           '/api/ai': api_ai, '/api/tag': api_tag, '/api/alias': api_alias}
 
 
+STATIC = {'/manifest.webmanifest': ('manifest.webmanifest', 'application/manifest+json'), '/sw.js': ('sw.js', 'text/javascript'),
+          '/icon-192.png': ('icon-192.png', 'image/png'), '/icon-512.png': ('icon-512.png', 'image/png'),
+          '/icon-maskable.png': ('icon-maskable.png', 'image/png')}
+
+
 # ── Web server ────────────────────────────────────────────────────────────────
 class Handler(BaseHTTPRequestHandler):
     server_version = 'OdooLinkHub'
@@ -410,6 +415,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(200, f.read(), 'text/html; charset=utf-8')
         if path == '/lib.js':
             return self.send(200, self.server.lib, 'text/javascript; charset=utf-8')
+        if path in STATIC:
+            name, ctype = STATIC[path]
+            with open(os.path.join(HERE, 'static', name), 'rb') as f:
+                return self.send(200, f.read(), ctype)
         if path == '/health':
             return self.send(200, {'ok': True, 'build': mail.BUILD})
         self.send(404, {'error': 'Not found'})

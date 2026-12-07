@@ -7,7 +7,9 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="OdooLink">
-<link rel="icon" href="data:,">
+<link rel="icon" href="/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="apple-touch-icon" href="/icon-192.png">
 <title>OdooLink Phone</title>
 <style>
 :root{--bg:#12151b;--surface:#1a1f28;--surface2:#232a36;--border:#323a49;--text:#eef1f6;--muted:#98a2b5;--accent:#5b8dd9;--success:#5fbf7a;--warning:#e0a94a;--danger:#e0655a}
@@ -564,6 +566,7 @@ async function createQuote(em, done) {
   };
 }
 
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
 start();
 </script>
 </body>
