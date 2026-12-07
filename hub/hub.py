@@ -169,14 +169,14 @@ def odoo_uid():
 
 def kw(model, method, args=None, kwargs=None):
     """Raw Odoo call. Reads are retried on gateway errors; writes never are."""
-    for attempt in range(3):
+    for attempt in range(4):
         try:
             return proxy('/xmlrpc/2/object').execute_kw(
                 ENV('ODOO_DB', ''), odoo_uid(), ENV('ODOO_API_KEY', ''), model, method, args or [], kwargs or {})
         except xmlrpc.client.ProtocolError as e:
-            if method not in READS or e.errcode not in (502, 503, 504) or attempt == 2:
-                raise Refused('Odoo answered HTTP %s. Try again.' % e.errcode)
-            time.sleep(1.5 * (attempt + 1))
+            if method not in READS or e.errcode not in (429, 502, 503, 504) or attempt == 3:
+                raise Refused('Odoo answered HTTP %s%s. Wait a few seconds and try again.' % (e.errcode, ' (too many requests)' if e.errcode == 429 else ''))
+            time.sleep(2 * (attempt + 1))   # Odoo.com asks callers to slow down on 429
         except xmlrpc.client.Fault as e:
             lines = [x for x in str(e.faultString).strip().split('\n') if x.strip()]
             raise Refused((lines[-1] if lines else 'Odoo error')[:600])
